@@ -1,0 +1,356 @@
+{% extends 'base.html' %}
+{% block title %}Biometric Verification — VELS Election{% endblock %}
+
+{% block extra_head %}
+<style>
+    .verify-layout {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 32px;
+        max-width: 700px;
+        margin: 0 auto;
+    }
+    .verify-header {
+        text-align: center;
+    }
+    .verify-title {
+        font-family: 'Orbitron', monospace;
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--neon-cyan);
+        letter-spacing: 4px;
+        text-shadow: 0 0 24px rgba(0,245,255,0.6);
+        margin-bottom: 8px;
+    }
+    .verify-subtitle {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 12px;
+        color: var(--text-dim);
+        letter-spacing: 2px;
+    }
+
+    .camera-container {
+        position: relative;
+        width: 100%;
+        max-width: 520px;
+    }
+    .camera-frame {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 4/3;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #000;
+        border: 1px solid rgba(0,245,255,0.3);
+        box-shadow: 0 0 40px rgba(0,245,255,0.15);
+    }
+    #webcam {
+        width: 100%; height: 100%;
+        object-fit: cover;
+        transform: scaleX(-1); /* Mirror for natural feel */
+        display: block;
+    }
+    #snapshot-canvas { display: none; }
+
+    /* Scanning overlay */
+    .scan-overlay {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+    }
+    .scan-line {
+        position: absolute;
+        left: 0; right: 0;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--neon-cyan), transparent);
+        box-shadow: 0 0 12px var(--neon-cyan);
+        animation: scan 2.5s ease-in-out infinite;
+        opacity: 0;
+    }
+    @keyframes scan {
+        0% { top: 5%; opacity: 0; }
+        10% { opacity: 1; }
+        90% { opacity: 1; }
+        100% { top: 95%; opacity: 0; }
+    }
+
+    /* Corner brackets */
+    .bracket {
+        position: absolute;
+        width: 32px; height: 32px;
+        border-color: var(--neon-cyan);
+        border-style: solid;
+        opacity: 0.8;
+    }
+    .bracket.tl { top: 12px; left: 12px; border-width: 2px 0 0 2px; }
+    .bracket.tr { top: 12px; right: 12px; border-width: 2px 2px 0 0; }
+    .bracket.bl { bottom: 12px; left: 12px; border-width: 0 0 2px 2px; }
+    .bracket.br { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; }
+
+    /* Face target reticle */
+    .face-reticle {
+        position: absolute;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        width: 160px; height: 200px;
+        border: 1.5px solid rgba(0,245,255,0.4);
+        border-radius: 50% 50% 45% 45%;
+        box-shadow: 0 0 20px rgba(0,245,255,0.2);
+    }
+
+    /* Status bar */
+    .status-panel {
+        width: 100%;
+        max-width: 520px;
+        padding: 16px 20px;
+        border-radius: 10px;
+        background: rgba(0,136,255,0.06);
+        border: 1px solid rgba(0,136,255,0.2);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 13px;
+    }
+    .status-icon { font-size: 18px; }
+    .status-text { color: var(--text-dim); }
+    .status-text.active { color: var(--neon-cyan); }
+    .status-text.success-text { color: var(--neon-green); }
+    .status-text.error-text { color: var(--neon-red); }
+
+    /* Progress bar */
+    .verify-progress {
+        width: 100%;
+        max-width: 520px;
+        height: 4px;
+        background: rgba(0,136,255,0.15);
+        border-radius: 4px;
+        overflow: hidden;
+    }
+    .verify-progress-bar {
+        height: 100%;
+        border-radius: 4px;
+        background: linear-gradient(90deg, var(--neon-blue), var(--neon-cyan));
+        box-shadow: 0 0 10px var(--neon-cyan);
+        width: 0%;
+        transition: width 0.4s ease;
+    }
+
+    .action-row {
+        display: flex;
+        gap: 14px;
+        width: 100%;
+        max-width: 520px;
+    }
+    .action-row .neon-btn { flex: 1; }
+
+    /* No-face message */
+    .no-face-panel {
+        width: 100%;
+        max-width: 520px;
+        padding: 28px;
+        border-radius: 12px;
+        background: rgba(255,34,68,0.08);
+        border: 1px solid rgba(255,34,68,0.3);
+        text-align: center;
+    }
+    .no-face-panel h3 {
+        font-family: 'Orbitron', monospace;
+        font-size: 14px;
+        color: var(--neon-red);
+        letter-spacing: 2px;
+        margin-bottom: 12px;
+    }
+    .no-face-panel p {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 12px;
+        color: rgba(255,100,120,0.8);
+        line-height: 1.7;
+    }
+
+    /* Attempt counter */
+    .attempt-badge {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 11px;
+        color: var(--text-dim);
+        letter-spacing: 2px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="verify-layout">
+    <div class="verify-header">
+        <h1 class="verify-title">BIOMETRIC SCAN</h1>
+        <p class="verify-subtitle">FACE VERIFICATION REQUIRED TO ACCESS VOTING CHAMBER</p>
+    </div>
+
+    {% if face_registered %}
+
+    <div class="camera-container">
+        <div class="camera-frame">
+            <video id="webcam" autoplay playsinline muted></video>
+            <canvas id="snapshot-canvas"></canvas>
+
+            <div class="scan-overlay">
+                <div class="scan-line"></div>
+                <div class="bracket tl"></div>
+                <div class="bracket tr"></div>
+                <div class="bracket bl"></div>
+                <div class="bracket br"></div>
+                <div class="face-reticle"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="verify-progress">
+        <div class="verify-progress-bar" id="progress-bar"></div>
+    </div>
+
+    <div class="status-panel" id="status-panel">
+        <span class="status-icon">📷</span>
+        <span class="status-text" id="status-text">Camera initialising... Please wait.</span>
+    </div>
+
+    <div class="action-row">
+        <button class="neon-btn" id="verify-btn" onclick="captureAndVerify()" disabled>
+            <span>◈</span> SCAN FACE
+        </button>
+        <a href="/logout/" class="neon-btn neon-btn-danger">
+            <span>✕</span> ABORT
+        </a>
+    </div>
+
+    <span class="attempt-badge" id="attempts">ATTEMPTS: 0 / 5</span>
+
+    {% else %}
+
+    <div class="no-face-panel">
+        <h3>⚠ BIOMETRIC DATA NOT FOUND</h3>
+        <p>
+            No face profile has been registered for your account.<br>
+            Please contact the system administrator to complete<br>
+            your biometric enrollment before proceeding.
+        </p>
+    </div>
+    <a href="/logout/" class="neon-btn neon-btn-danger" style="max-width:520px; width:100%;">
+        <span>←</span> RETURN TO LOGIN
+    </a>
+
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if face_registered %}
+<script>
+    const video = document.getElementById('webcam');
+    const canvas = document.getElementById('snapshot-canvas');
+    const verifyBtn = document.getElementById('verify-btn');
+    const statusText = document.getElementById('status-text');
+    const statusPanel = document.getElementById('status-panel');
+    const progressBar = document.getElementById('progress-bar');
+    const attemptsEl = document.getElementById('attempts');
+
+    let attempts = 0;
+    const MAX_ATTEMPTS = 5;
+    let verifying = false;
+
+    function setStatus(msg, type = 'neutral') {
+        statusText.textContent = msg;
+        statusText.className = 'status-text';
+        if (type === 'active') statusText.classList.add('active');
+        if (type === 'success') statusText.classList.add('success-text');
+        if (type === 'error') statusText.classList.add('error-text');
+    }
+
+    function setProgress(pct) {
+        progressBar.style.width = pct + '%';
+    }
+
+    // Start webcam
+    (async () => {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' } });
+            video.srcObject = stream;
+            video.onloadedmetadata = () => {
+                setStatus('Camera ready. Position your face in the frame and press SCAN FACE.', 'active');
+                verifyBtn.disabled = false;
+                setProgress(30);
+            };
+        } catch (err) {
+            setStatus('⚠ Camera access denied. Please allow camera permissions and refresh.', 'error');
+            verifyBtn.disabled = true;
+            setProgress(0);
+        }
+    })();
+
+    async function captureAndVerify() {
+        if (verifying) return;
+        if (attempts >= MAX_ATTEMPTS) {
+            setStatus('Maximum attempts reached. Please contact admin.', 'error');
+            verifyBtn.disabled = true;
+            return;
+        }
+
+        verifying = true;
+        verifyBtn.disabled = true;
+        attempts++;
+        attemptsEl.textContent = `ATTEMPTS: ${attempts} / ${MAX_ATTEMPTS}`;
+
+        // Capture frame
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        // Flip canvas to match unmirrored real face
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+
+        const imageData = canvas.toDataURL('image/jpeg', 0.92);
+
+        setStatus('Analysing biometric data...', 'active');
+        setProgress(60);
+
+        try {
+            const csrfToken = document.cookie.split(';')
+                .find(c => c.trim().startsWith('csrftoken='))
+                ?.split('=')[1] || '';
+
+            const res = await fetch('/face-verify/ajax/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken,
+                },
+                body: JSON.stringify({ image: imageData }),
+            });
+
+            const data = await res.json();
+            setProgress(100);
+
+            if (data.success) {
+                setStatus('✔ Identity confirmed. Redirecting to voting chamber...', 'success');
+                verifyBtn.textContent = '✔ VERIFIED';
+                setTimeout(() => { window.location.href = '/vote/'; }, 1200);
+            } else {
+                setStatus(`✖ ${data.error}`, 'error');
+                setProgress(30);
+                if (attempts < MAX_ATTEMPTS) {
+                    verifyBtn.disabled = false;
+                    verifyBtn.innerHTML = '<span>◈</span> RETRY SCAN';
+                } else {
+                    setStatus('Maximum attempts exceeded. Please log out and contact admin.', 'error');
+                }
+            }
+        } catch (err) {
+            setStatus('Network error. Please check your connection and retry.', 'error');
+            setProgress(30);
+            verifyBtn.disabled = false;
+        }
+
+        verifying = false;
+    }
+</script>
+{% endif %}
+{% endblock %}

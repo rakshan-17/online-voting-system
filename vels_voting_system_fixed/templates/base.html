@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}VELS University — Election System{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --neon-cyan: #00f5ff;
+            --neon-blue: #0088ff;
+            --neon-purple: #bf00ff;
+            --neon-green: #00ff88;
+            --neon-gold: #ffd700;
+            --neon-red: #ff2244;
+            --bg-dark: #030a14;
+            --bg-mid: #050e1e;
+            --bg-card: rgba(0,140,255,0.05);
+            --border-glow: rgba(0,245,255,0.3);
+            --text-primary: #e8f4ff;
+            --text-dim: rgba(200,230,255,0.55);
+        }
+
+        html, body {
+            min-height: 100vh;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 16px;
+            overflow-x: hidden;
+        }
+
+        /* Animated grid background */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                linear-gradient(rgba(0,136,255,0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,136,255,0.04) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: 0;
+        }
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0,136,255,0.12) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Scanline effect */
+        .scanlines {
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0,0,0,0.05) 2px,
+                rgba(0,0,0,0.05) 4px
+            );
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        header {
+            position: relative;
+            z-index: 10;
+            padding: 18px 40px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(0,245,255,0.2);
+            background: rgba(3,10,20,0.9);
+            backdrop-filter: blur(12px);
+        }
+
+        .header-logo {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .header-emblem {
+            width: 46px; height: 46px;
+            border: 2px solid var(--neon-cyan);
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Orbitron', monospace;
+            font-size: 18px; font-weight: 900;
+            color: var(--neon-cyan);
+            box-shadow: 0 0 16px rgba(0,245,255,0.5), inset 0 0 16px rgba(0,245,255,0.1);
+            animation: pulse-border 3s ease-in-out infinite;
+        }
+
+        @keyframes pulse-border {
+            0%, 100% { box-shadow: 0 0 16px rgba(0,245,255,0.5), inset 0 0 16px rgba(0,245,255,0.1); }
+            50% { box-shadow: 0 0 28px rgba(0,245,255,0.8), inset 0 0 20px rgba(0,245,255,0.2); }
+        }
+
+        .header-title-group h1 {
+            font-family: 'Orbitron', monospace;
+            font-size: 14px; font-weight: 700;
+            color: var(--neon-cyan);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            text-shadow: 0 0 20px rgba(0,245,255,0.7);
+        }
+
+        .header-title-group p {
+            font-size: 11px;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 12px;
+            color: var(--neon-green);
+        }
+
+        .status-dot {
+            width: 8px; height: 8px;
+            background: var(--neon-green);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--neon-green);
+            animation: blink 1.5s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        main {
+            position: relative;
+            z-index: 5;
+            padding: 40px 24px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Messages */
+        .messages-list {
+            list-style: none;
+            margin-bottom: 24px;
+        }
+        .messages-list li {
+            padding: 12px 20px;
+            border-radius: 6px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 13px;
+            margin-bottom: 8px;
+            border-left: 3px solid;
+        }
+        .messages-list .error {
+            background: rgba(255,34,68,0.12);
+            border-color: var(--neon-red);
+            color: #ff7090;
+        }
+        .messages-list .success {
+            background: rgba(0,255,136,0.1);
+            border-color: var(--neon-green);
+            color: var(--neon-green);
+        }
+
+        /* Neon card */
+        .neon-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-glow);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 40px rgba(0,136,255,0.08), inset 0 1px 0 rgba(255,255,255,0.05);
+        }
+
+        /* Neon input */
+        .neon-input {
+            width: 100%;
+            padding: 13px 18px;
+            background: rgba(0,136,255,0.07);
+            border: 1px solid rgba(0,245,255,0.25);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 15px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            outline: none;
+            transition: all 0.25s ease;
+        }
+        .neon-input:focus {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 0 3px rgba(0,245,255,0.12), 0 0 20px rgba(0,245,255,0.15);
+            background: rgba(0,245,255,0.05);
+        }
+        .neon-input::placeholder { color: rgba(200,230,255,0.35); }
+
+        /* Neon button */
+        .neon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 13px 32px;
+            background: linear-gradient(135deg, rgba(0,136,255,0.25), rgba(0,245,255,0.15));
+            border: 1px solid var(--neon-cyan);
+            border-radius: 8px;
+            color: var(--neon-cyan);
+            font-family: 'Orbitron', monospace;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            text-decoration: none;
+        }
+        .neon-btn:hover {
+            background: linear-gradient(135deg, rgba(0,245,255,0.3), rgba(0,136,255,0.25));
+            box-shadow: 0 0 24px rgba(0,245,255,0.4), 0 0 60px rgba(0,245,255,0.15);
+            transform: translateY(-1px);
+        }
+        .neon-btn:active { transform: translateY(0); }
+
+        .neon-btn-danger {
+            border-color: var(--neon-red);
+            color: var(--neon-red);
+            background: rgba(255,34,68,0.08);
+        }
+        .neon-btn-danger:hover {
+            box-shadow: 0 0 24px rgba(255,34,68,0.4);
+            background: rgba(255,34,68,0.15);
+        }
+
+        .neon-btn-success {
+            border-color: var(--neon-green);
+            color: var(--neon-green);
+            background: rgba(0,255,136,0.08);
+        }
+        .neon-btn-success:hover {
+            box-shadow: 0 0 24px rgba(0,255,136,0.4);
+            background: rgba(0,255,136,0.15);
+        }
+
+        /* Label */
+        .field-label {
+            display: block;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: var(--neon-cyan);
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        /* Neon divider */
+        .neon-divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--neon-cyan), transparent);
+            margin: 24px 0;
+            opacity: 0.4;
+        }
+
+        /* User info bar */
+        .user-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 32px;
+            padding: 12px 20px;
+            border-radius: 8px;
+            background: rgba(0,136,255,0.06);
+            border: 1px solid rgba(0,136,255,0.2);
+        }
+        .user-bar-name {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 13px;
+            color: var(--text-dim);
+        }
+        .user-bar-name span {
+            color: var(--neon-cyan);
+        }
+
+        /* Floating corner decorations */
+        .corner-deco {
+            position: fixed;
+            width: 120px; height: 120px;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .corner-deco.tl { top: 0; left: 0; border-top: 2px solid rgba(0,245,255,0.15); border-left: 2px solid rgba(0,245,255,0.15); border-radius: 0 0 12px 0; }
+        .corner-deco.tr { top: 0; right: 0; border-top: 2px solid rgba(0,245,255,0.15); border-right: 2px solid rgba(0,245,255,0.15); border-radius: 0 0 0 12px; }
+        .corner-deco.bl { bottom: 0; left: 0; border-bottom: 2px solid rgba(0,245,255,0.15); border-left: 2px solid rgba(0,245,255,0.15); border-radius: 0 12px 0 0; }
+        .corner-deco.br { bottom: 0; right: 0; border-bottom: 2px solid rgba(0,245,255,0.15); border-right: 2px solid rgba(0,245,255,0.15); border-radius: 12px 0 0 0; }
+
+        /* Section heading */
+        .section-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 13px;
+            letter-spacing: 4px;
+            color: var(--neon-cyan);
+            text-transform: uppercase;
+            text-shadow: 0 0 16px rgba(0,245,255,0.5);
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .section-title::before {
+            content: '';
+            display: block;
+            width: 30px; height: 2px;
+            background: var(--neon-cyan);
+            box-shadow: 0 0 10px var(--neon-cyan);
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-in {
+            animation: fadeInUp 0.5s ease forwards;
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="scanlines"></div>
+    <div class="corner-deco tl"></div>
+    <div class="corner-deco tr"></div>
+    <div class="corner-deco bl"></div>
+    <div class="corner-deco br"></div>
+
+    <header>
+        <div class="header-logo">
+            <div class="header-emblem">V</div>
+            <div class="header-title-group">
+                <h1>VELS University</h1>
+                <p>SECURE ELECTION SYSTEM v2.0</p>
+            </div>
+        </div>
+        <div class="header-status">
+            <div class="status-dot"></div>
+            SYSTEM ONLINE
+        </div>
+    </header>
+
+    <main class="animate-in">
+        {% if messages %}
+        <ul class="messages-list">
+            {% for message in messages %}
+            <li class="{{ message.tags }}">⚡ {{ message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>
